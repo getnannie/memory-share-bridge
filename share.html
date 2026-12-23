@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <!-- Shared content arrives in the query string: never send it onward as a Referer. -->
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#3b4cca">
+  <title>Shared content · Memory Share Bridge</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/share.js" defer></script>
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <img class="logo" src="icons/icon-192.png" alt="" width="56" height="56">
+      <div>
+        <h1>Memory Share Bridge</h1>
+        <p class="subtitle" id="status" role="status">Checking for shared content…</p>
+      </div>
+    </header>
+
+    <!-- Shown when at least one value was received -->
+    <section class="card" id="received" hidden>
+      <p class="badge">✓ Content received</p>
+      <dl class="fields">
+        <div class="field">
+          <dt>Title</dt>
+          <dd id="value-title"></dd>
+        </div>
+        <div class="field">
+          <dt>Text</dt>
+          <dd id="value-text"></dd>
+        </div>
+        <div class="field">
+          <dt>URL</dt>
+          <dd id="value-url"></dd>
+        </div>
+      </dl>
+    </section>
+
+    <!-- Shown when nothing was received -->
+    <section class="card card-muted" id="empty" hidden>
+      <h2>Nothing was shared</h2>
+      <p>This page didn't receive a title, text or URL.</p>
+      <p>To test it, open another app, tap <strong>Share</strong> and choose <strong>Memory Bridge</strong>.</p>
+    </section>
+
+    <!-- Placeholder: later this will hand off to the memory app. No automatic redirect. -->
+    <p class="footer-link">
+      <a class="button" href="index.html">Continue</a>
+    </p>
+    <p class="note">Nothing is saved or sent anywhere. Continue just returns to the home screen for now.</p>
+  </main>
+</body>
+</html>
