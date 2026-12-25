@@ -11,6 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="stylesheet" href="css/styles.css">
+  <script src="js/bridge.js" defer></script>
   <script src="js/share.js" defer></script>
 </head>
 <body>
@@ -42,6 +43,22 @@
       </dl>
     </section>
 
+    <!-- Shown when at least one value was received: exactly what Continue sends -->
+    <section class="card" id="forward" hidden>
+      <h2>Will be sent to the Memory App</h2>
+      <ul class="warnings" id="warnings" hidden></ul>
+      <dl class="fields">
+        <div class="field">
+          <dt>Link</dt>
+          <dd id="forward-url"></dd>
+        </div>
+        <div class="field">
+          <dt>Note</dt>
+          <dd id="forward-note"></dd>
+        </div>
+      </dl>
+    </section>
+
     <!-- Shown when nothing was received -->
     <section class="card card-muted" id="empty" hidden>
       <h2>Nothing was shared</h2>
@@ -49,11 +66,16 @@
       <p>To test it, open another app, tap <strong>Share</strong> and choose <strong>Memory Bridge</strong>.</p>
     </section>
 
-    <!-- Placeholder: later this will hand off to the memory app. No automatic redirect. -->
-    <p class="footer-link">
-      <a class="button" href="index.html">Continue</a>
+    <!-- Only the user's tap navigates. Nothing is saved: the Memory App asks
+         who the capture belongs to and waits for Keep it. -->
+    <p class="footer-link" id="continue-row" hidden>
+      <a class="button" id="continue" rel="noreferrer">Continue to Memory App</a>
     </p>
-    <p class="note">Nothing is saved or sent anywhere. Continue just returns to the home screen for now.</p>
+    <p class="note" id="continue-note" hidden>Continue opens the Memory App with these details filled in. Nothing is saved until you choose who it belongs to and press Keep it.</p>
+
+    <p class="footer-link" id="home-row" hidden>
+      <a class="button button-secondary" href="index.html">Back to home</a>
+    </p>
   </main>
 </body>
 </html>

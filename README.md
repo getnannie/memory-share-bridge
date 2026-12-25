@@ -2,14 +2,16 @@
 
 A lightweight Android share bridge for my personal memory app.
 
-**Current stage: proof of concept.** This is a static Progressive Web App (PWA) that:
+**Current stage: Stage 2C, connected to the Memory App.** This is a static Progressive Web App (PWA) that:
 
 1. is published with GitHub Pages,
 2. can be installed on Android (tested target: Samsung Galaxy S25 Ultra, Chrome),
 3. appears as a destination in Android's native **Share** menu, and
-4. receives and displays the shared **title**, **text** and **URL**.
+4. receives and displays the shared **title**, **text** and **URL**,
+5. shows exactly what it will send, and
+6. opens the Memory App with the details filled in when you tap **Continue**.
 
-It does not connect to the memory app yet. It has no backend, no dependencies, no build step and no stored data.
+Nothing is ever saved automatically. The Memory App asks who the capture belongs to and waits for **Keep it**. The bridge has no backend, no dependencies, no build step and no stored data.
 
 ## Files
 
@@ -17,7 +19,9 @@ It does not connect to the memory app yet. It has no backend, no dependencies, n
 | --- | --- |
 | `index.html` | Home page and install instructions (`start_url`) |
 | `share.html` | Share target: reads `?title=&text=&url=` and displays them |
+| `js/bridge.js` | Turns the shared values into the Memory App's `url` and `note` and builds the fixed Continue link (pure functions) |
 | `js/share.js` | Reads the query parameters and renders them with `textContent` only |
+| `tests/run_tests.js` | Tests for `bridge.js` and `share.js` (no dependencies) |
 | `css/styles.css` | Mobile-friendly styles (light and dark mode) |
 | `manifest.webmanifest` | PWA manifest, including the `share_target` configuration |
 | `icons/icon-192.png`, `icons/icon-512.png` | App icons (also used as maskable icons) |
@@ -44,6 +48,30 @@ https://getnannie.github.io/memory-share-bridge/share.html?title=…&text=…&ur
 
 `share.js` reads these values with `URLSearchParams` and shows them. All paths are relative, so the app works under the `/memory-share-bridge/` project-site path and needs no server routing.
 
+## Memory App contract
+
+Continue opens the fixed address `https://memoriesofabhishek.streamlit.app/`. That address is set in `js/bridge.js` and is never built from shared content. Only two query parameters are sent, each at most once, and only when they aren't empty:
+
+| Parameter | Content |
+| --- | --- |
+| `url` | The shared link, if it's a valid `http`/`https` address of at most 2,048 characters, with no spaces or control characters, no username or password, and an ASCII website name. |
+| `note` | The shared title and text, joined by a blank line. The title is left out if the text already contains it. |
+
+How the link is recognised:
+
+- **`url` is valid:** it's sent as `url`.
+- **`url` is empty and `text` is just a link,** or the page title followed by a link: that link is sent as `url`.
+- **`text` is ordinary text that contains a link:** it's kept whole in `note`, and nothing is extracted.
+- **`url` is invalid:** it's added to `note` as `Shared link: …` and shown with a warning. It's never sent as `url`.
+
+Length limits:
+
+- The note is kept within 10,000 characters, because the Memory App rejects longer notes.
+- The whole Continue link is kept within 8,000 characters after URL encoding.
+- If either limit is reached, only the note is shortened. It ends with `[… truncated by Share Bridge]` and the page shows a warning.
+
+`title`, `sid` and `user` are never sent.
+
 ## Run locally
 
 From the repository root:
@@ -59,6 +87,12 @@ Then open:
 - <http://localhost:8000/share.html> (empty state)
 
 Browsers treat `localhost` as a secure context, so desktop Chrome DevTools → **Application** → **Manifest** shows the manifest, the icons and any installability warnings. The Android share sheet can only be tested with the HTTPS site on GitHub Pages.
+
+Run the tests. They use JavaScriptCore, which is built into macOS. These are not browser tests: `share.js` runs against a minimal fake DOM.
+
+```bash
+/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc tests/run_tests.js
+```
 
 To regenerate the icons:
 
@@ -78,8 +112,9 @@ python3 tools/generate_icons.py
 1. On the phone, open <https://getnannie.github.io/memory-share-bridge/> in **Google Chrome**, not Samsung Internet.
 2. Tap **⋮** → **Install app** (it may be labelled **Add to home screen** → **Install**). Confirm that **Memory Bridge** appears in the app drawer.
 3. Open Chrome, YouTube, Google Keep or a similar app, tap **Share**, and choose **Memory Bridge**. You may need to tap **More** or scroll the share sheet. Samsung's share sheet can also show it in its app row.
-4. Check that the share page shows **"✓ Content received"** with the title, text and URL.
-5. Open the app from its home-screen icon, then go to `share.html` without parameters. Check that the **"Nothing was shared"** message appears.
+4. Check that the share page shows **"✓ Content received"** with the title, text and URL, and the **Will be sent to the Memory App** preview.
+5. Tap **Continue to Memory App**. Sign in if Streamlit asks, then check that the link and note are filled in. Choose a user and press **Keep it** only if you want to save it.
+6. Open the app from its home-screen icon, then go to `share.html` without parameters. Check that the **"Nothing was shared"** message appears.
 
 If the app doesn't appear in the share sheet:
 
@@ -88,9 +123,12 @@ If the app doesn't appear in the share sheet:
 
 ## Limitations and notes
 
-- **Many apps put the link in `text`, not `url`.** For example, Chrome and YouTube often send the URL inside `text`. The page shows whatever was sent and doesn't try to pull a URL out of the text.
+- **Many apps put the link in `text`, not `url`.** The bridge recognises text that is just a link, or a title followed by a link. Anything else stays in the note, link included.
+- **IPv6 and non-ASCII website names aren't sent as `url`.** They stay in the note instead. This is stricter than the Memory App's own check, which keeps it simple.
+- **Streamlit sign-in may lose the parameters.** This hasn't been tested yet. If the Memory App asks you to sign in, or has to wake up first, it may not keep `url` and `note`. If that happens, share again after signing in.
+- **The Memory App address is public.** It's in this public repository. Viewers are limited by the Streamlit app's own access settings, not by the bridge.
 - **No service worker.** Recent versions of Chrome on Android no longer need one to install a PWA, and a GET share target doesn't need one either.
-- **GET sends the shared content to GitHub Pages.** A GET share target puts the shared values in the URL, so opening `share.html` sends them to GitHub's servers as part of the request, where they may be logged. The app itself doesn't save, upload or log anything. For the real integration, we should use a service worker that serves `share.html` from cache, or a POST share target handled by a service worker, so shared content stays on the device.
+- **Shared content passes through GitHub Pages and Streamlit.** A GET share target puts the shared values in the URL. Opening `share.html` sends them to GitHub's servers, and **Continue** sends `url` and `note` to Streamlit's servers. Either may log them. The bridge itself doesn't save, upload or log anything.
 - Displayed values are trimmed and limited to 10,000 characters per field. Shared URLs are shown as plain text, not as clickable links.
 - File and image sharing isn't supported. That needs POST with `multipart/form-data` and a service worker.
-- **Continue** currently returns to the home page. It will hand off to the memory app later.
+- The Memory App prevents duplicate saves within a single browser session. Sharing the same item twice into two sessions can still save it twice, until the Memory App supports a capture ID (`sid`).
