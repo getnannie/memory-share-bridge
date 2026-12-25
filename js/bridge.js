@@ -13,6 +13,12 @@
   var MAX_DESTINATION_LENGTH = 8000; // whole encoded link, deliberately conservative
   var TRUNCATION_MARKER = "\n\n[… truncated by Share Bridge]";
 
+  // Whole values that mean "missing", sent by some apps instead of leaving a
+  // field empty (seen: title "Not Provided" when sharing a Facebook Reel from
+  // Chrome). Matched only when they are the entire value, ignoring case and
+  // spacing, so real text that merely contains these words is kept.
+  var PLACEHOLDERS = ["not provided", "undefined", "null"];
+
   function clean(value) {
     if (typeof value !== "string") {
       return "";
@@ -21,6 +27,20 @@
     return value.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/g, function (match, before) {
       return (before || "") + "\uFFFD";
     }).trim();
+  }
+
+  function isPlaceholder(value) {
+    if (typeof value !== "string") {
+      return false;
+    }
+    var normalised = value.trim().replace(/\s+/g, " ").toLowerCase();
+    return PLACEHOLDERS.indexOf(normalised) !== -1;
+  }
+
+  // A shared value, or "" if it is missing or only a placeholder.
+  function sharedValue(value) {
+    var cleaned = clean(value);
+    return isPlaceholder(cleaned) ? "" : cleaned;
   }
 
   function codePoints(value) {
@@ -126,9 +146,9 @@
   }
 
   function prepare(input) {
-    var title = clean(input && input.title);
-    var text = clean(input && input.text);
-    var rawUrl = clean(input && input.url);
+    var title = sharedValue(input && input.title);
+    var text = sharedValue(input && input.text);
+    var rawUrl = sharedValue(input && input.url);
     var warnings = [];
     var url = "";
     var invalidUrl = "";
@@ -195,6 +215,7 @@
     MAX_DESTINATION_LENGTH: MAX_DESTINATION_LENGTH,
     TRUNCATION_MARKER: TRUNCATION_MARKER,
     isValidWebUrl: isValidWebUrl,
+    isPlaceholder: isPlaceholder,
     prepare: prepare
   };
 })(typeof window !== "undefined" ? window : this);

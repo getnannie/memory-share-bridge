@@ -70,6 +70,8 @@ Length limits:
 - The whole Continue link is kept within 8,000 characters after URL encoding.
 - If either limit is reached, only the note is shortened. It ends with `[… truncated by Share Bridge]` and the page shows a warning.
 
+Placeholder values count as missing. If a whole field is just `Not Provided`, `undefined` or `null` (in any case or spacing), the bridge treats it as empty. Some apps send these instead of leaving a field empty: a Facebook Reel shared from Chrome arrived with the title `Not Provided`. Text that only contains these words, such as "Not provided yet", is kept.
+
 `title`, `sid` and `user` are never sent.
 
 ## Run locally

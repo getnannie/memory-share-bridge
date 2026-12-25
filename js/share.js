@@ -18,11 +18,16 @@
     return typeof value === "string" ? value : "";
   }
 
-  // exact: show the value unchanged (used for what will be forwarded).
+  // exact: show the value unchanged and say "not sent" when empty (used for
+  // what will be forwarded). Otherwise a placeholder the sharing app sent
+  // (for example "Not Provided") is shown as missing, quoting what arrived.
   function show(id, value, exact) {
     var el = byId(id);
     var trimmed = value.trim();
-    if (trimmed) {
+    if (!exact && window.MemoryBridge.isPlaceholder(trimmed)) {
+      el.textContent = "Not provided (the app sent \u201C" + trimmed + "\u201D, which is ignored)";
+      el.classList.add("missing");
+    } else if (trimmed) {
       if (exact) {
         el.textContent = value;
       } else {
@@ -32,7 +37,7 @@
       }
       el.classList.remove("missing");
     } else {
-      el.textContent = "Not provided";
+      el.textContent = exact ? "Nothing \u2014 not sent" : "Not provided";
       el.classList.add("missing");
     }
   }

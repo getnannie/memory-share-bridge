@@ -210,6 +210,82 @@ test("lone surrogates do not break encoding", function () {
   assertEqual(parseQuery(r.destination).note, ["bad \uFFFD char"]);
 });
 
+// --- Missing-field placeholders (regression: Facebook Reel shared from Chrome) --
+
+var REEL = "https://www.facebook.com/reel/1234567890123456?mibextid=abc";
+
+test("Facebook Reel: title 'Not Provided' + Reel URL in text sends only the link", function () {
+  var r = B.prepare({ title: "Not Provided", text: REEL, url: "" });
+  assertEqual(r.url, REEL);
+  assertEqual(r.note, "");
+  assertEqual(r.warnings, []);
+  assertEqual(parseQuery(r.destination), { url: [REEL] });
+});
+
+test("Facebook Reel: missing title + Reel URL in text sends only the link", function () {
+  assertEqual(parseQuery(B.prepare({ text: REEL }).destination), { url: [REEL] });
+  assertEqual(parseQuery(B.prepare({ title: "", text: REEL, url: "" }).destination), { url: [REEL] });
+});
+
+test("placeholder in url is absent: not forwarded, not added to the note, no warning", function () {
+  var r = B.prepare({ title: "", text: REEL, url: "Not Provided" });
+  assertEqual(r.url, REEL);
+  assertEqual(r.note, "");
+  assertEqual(r.warnings, []);
+});
+
+test("placeholder variants are recognised only as whole values", function () {
+  ["Not Provided", "not provided", "  NOT   PROVIDED \n", "undefined", "null", "Null"].forEach(function (value) {
+    assert(B.isPlaceholder(value), value);
+    var r = B.prepare({ title: value, text: value, url: value });
+    assertEqual(r.empty, true, value);
+  });
+});
+
+test("real text containing the same words is kept", function () {
+  ["The reason was not provided by the company", "Not provided yet", "null pointer bug",
+    "Why is this undefined?", "Not Provided: a short film"].forEach(function (value) {
+    assert(!B.isPlaceholder(value), value);
+    assertEqual(B.prepare({ title: "", text: value, url: "" }).note, value, value);
+  });
+  var r = B.prepare({ title: "Not provided yet", text: REEL, url: "" });
+  assertEqual(r.note, "Not provided yet");
+});
+
+test("every combination of missing title/text/url forwards only real values", function () {
+  var real = { title: "My title", text: "Some text", url: "https://example.com/p" };
+  var missing = [undefined, "", "   ", "Not Provided"];
+  var forms = function (name) { return [real[name]].concat(missing); };
+  var count = 0;
+  forms("title").forEach(function (title) {
+    forms("text").forEach(function (text) {
+      forms("url").forEach(function (url) {
+        count += 1;
+        var input = {};
+        if (title !== undefined) { input.title = title; }
+        if (text !== undefined) { input.text = text; }
+        if (url !== undefined) { input.url = url; }
+        var label = JSON.stringify(input);
+        var r = B.prepare(input);
+        var expectedNote = [title === real.title ? title : "", text === real.text ? text : ""]
+          .filter(Boolean).join("\n\n");
+        var expectedUrl = url === real.url ? url : "";
+        if (!expectedNote && !expectedUrl) {
+          assertEqual(r.empty, true, label);
+          return;
+        }
+        var expected = {};
+        if (expectedUrl) { expected.url = [expectedUrl]; }
+        if (expectedNote) { expected.note = [expectedNote]; }
+        assertEqual(parseQuery(r.destination), expected, label);
+        assertEqual(r.warnings, [], label);
+        assert(r.destination.toLowerCase().indexOf("provided") === -1, "placeholder leaked: " + label);
+      });
+    });
+  });
+  assertEqual(count, 125);
+});
+
 // --- share.js against a minimal fake DOM -------------------------------------
 
 function fakeElement(id) {
@@ -284,6 +360,29 @@ test("share page: warnings are shown when the note is truncated", function () {
   var els = runSharePage("?text=" + encodeURIComponent("x".repeat(12000)));
   assertEqual(els["warnings"].hidden, false);
   assert(els["warnings"].children.length >= 1);
+});
+
+test("share page: Facebook Reel share shows the placeholder as ignored and sends no note", function () {
+  var els = runSharePage("?title=Not%20Provided&text=" + encodeURIComponent(REEL));
+  assertEqual(els["value-title"].textContent, "Not provided (the app sent \u201CNot Provided\u201D, which is ignored)");
+  assertEqual(els["value-url"].textContent, "Not provided");
+  assertEqual(els["forward-url"].textContent, REEL);
+  assertEqual(els["forward-note"].textContent, "Nothing \u2014 not sent");
+  assertEqual(parseQuery(els["continue"].href), { url: [REEL] });
+  assertEqual(els["warnings"].hidden, true);
+});
+
+test("share page: empty forwarded fields say they are not sent", function () {
+  var els = runSharePage("?text=" + encodeURIComponent("Only a note"));
+  assertEqual(els["forward-url"].textContent, "Nothing \u2014 not sent");
+  assertEqual(els["forward-note"].textContent, "Only a note");
+});
+
+test("share page: only placeholders is an empty share", function () {
+  runSharePage("?title=Not%20Provided&text=undefined&url=null");
+  var get = this.document.getElementById;
+  assertEqual(get("empty").hidden, false);
+  assertEqual(get("continue-row").hidden, true);
 });
 
 print("\n" + results.passed + " passed, " + results.failed + " failed");
